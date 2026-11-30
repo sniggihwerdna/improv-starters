@@ -1,0 +1,421 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-180.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="Difference">
+<meta name="theme-color" content="#23675B">
+<title>Difference Inducer</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700&family=Instrument+Sans:wght@400;500;600&family=JetBrains+Mono:wght@400;600&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@1,700&family=Abril+Fatface&family=Bebas+Neue&family=Caveat:wght@700&family=Space+Mono:wght@700&family=Rubik+Mono+One&family=Permanent+Marker&family=DM+Serif+Display&family=Archivo+Black&family=Fraunces:ital,wght@1,600&family=Righteous&family=Cormorant+Garamond:wght@600&family=Shrikhand&family=Syne:wght@800&display=swap">
+<style>
+/* Layout: transport, a big word stage (half the screen) with beat dots, then settings */
+:root{
+  --bg:#F2F4F6; --surface:#FFFFFF; --fg:#16202A; --muted:#5B6875; --line:#D6DDE4;
+  --accent:#23675B; --accent-fg:#FFFFFF; --brass:#B9812A; --chip:#E7ECF0;
+  --display:"Bricolage Grotesque", "Avenir Next", system-ui, sans-serif;
+  --body:"Instrument Sans", "Helvetica Neue", system-ui, sans-serif;
+  --mono:"JetBrains Mono", ui-monospace, "SF Mono", Menlo, monospace;
+}
+@media (prefers-color-scheme: dark){ :root{
+  --bg:#0F1418; --surface:#172027; --fg:#E5EAEE; --muted:#92A0AC; --line:#2A353F;
+  --accent:#5FB3A3; --accent-fg:#0C1A17; --brass:#E2B157; --chip:#212C35; color-scheme:dark } }
+*{box-sizing:border-box}
+body{background:var(--bg);color:var(--fg);font-family:var(--body);font-size:15px;line-height:1.45;margin:0;
+  padding-left:max(16px, env(safe-area-inset-left, 0px));padding-right:max(16px, env(safe-area-inset-right, 0px));padding-block:20px 48px}
+.wrap{max-width:820px;margin:0 auto;display:flex;flex-direction:column;gap:16px}
+h1{font-family:var(--display);font-weight:700;font-size:clamp(26px,6vw,36px);line-height:1.05;margin:0;letter-spacing:-.01em}
+.ver{font:600 12px var(--mono);color:var(--muted);vertical-align:middle;border:1px solid var(--line);border-radius:6px;padding:2px 6px}
+.sub{color:var(--muted);margin:4px 0 0;max-width:62ch}
+.transport{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+button{font:600 15px/1 var(--body);border-radius:999px;padding:13px 20px;border:1px solid var(--line);background:var(--surface);color:var(--fg);cursor:pointer;min-height:46px}
+button:focus-visible, input:focus-visible, select:focus-visible{outline:2px solid var(--brass);outline-offset:2px}
+button.primary{background:var(--accent);color:var(--accent-fg);border-color:var(--accent);min-width:120px}
+.typeSel{display:flex;align-items:center;gap:8px;font-weight:600}
+.typeSel select{min-width:200px}
+.hintk{font-size:12.5px;color:var(--muted)}
+
+.stage{background:var(--surface);border:1px solid var(--line);border-radius:18px;padding:16px;display:flex;flex-direction:column;gap:12px;min-height:50vh}
+.wordBox{flex:1;position:relative;display:grid;place-items:center;min-height:34vh;text-align:center;overflow:hidden}
+.word{grid-area:1/1;font-family:var(--display);font-weight:700;font-size:clamp(48px,13vw,150px);line-height:.95;letter-spacing:-.02em;padding:0 8px;
+  opacity:0;transform:translateY(14px) scale(.98);transition:opacity var(--fade,.6s) var(--ease,ease-in-out), transform var(--fade,.6s) var(--ease,ease-in-out);overflow-wrap:anywhere}
+.word.on{opacity:1;transform:none}
+.word.leaving{opacity:0;transform:translateY(-10px) scale(.98)}
+.word.fading{opacity:0;transform:none}
+.word small{display:block;font:600 13px var(--body);letter-spacing:.08em;text-transform:uppercase;color:var(--muted);margin-top:14px}
+.word.swatch{align-self:stretch;justify-self:stretch;display:grid;place-items:center;border-radius:14px;padding:16px}
+.word svg{width:min(92%,620px);height:auto;max-height:32vh;display:block;margin:0 auto}
+.word.visual small{margin-top:8px}
+.word.idle{font-size:clamp(28px,6vw,44px);color:var(--muted);font-weight:500}
+.stageFoot{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.dots{display:flex;gap:8px;flex-wrap:wrap}
+.dot{width:22px;height:22px;border-radius:50%;border:2px solid var(--line);display:grid;place-items:center;font:600 10px var(--mono);color:var(--muted)}
+.dot.click{border-color:var(--accent)} .dot.down{border-width:3px}
+.dot.pick{border-color:var(--brass)}
+.dot.now{background:var(--accent);color:var(--accent-fg);border-color:var(--accent)}
+.dot.pick.now{background:var(--brass);border-color:var(--brass);color:#1A1206}
+.dot.silent.now{background:var(--chip);border-color:var(--muted);color:var(--fg)}
+.info{font:600 13px var(--mono);color:var(--muted);text-align:right}
+.info b{color:var(--fg)}
+.tag{font:600 12px var(--mono);padding:3px 8px;border-radius:6px;background:var(--chip)}
+.tag.rest{background:var(--brass);color:#1A1206}
+
+form{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr));gap:14px}
+fieldset{border:1px solid var(--line);border-radius:14px;padding:12px 14px 14px;margin:0;display:grid;align-content:start;grid-template-columns:1fr 1fr;gap:10px 12px;background:var(--surface);min-width:0}
+legend{font-family:var(--display);font-weight:700;font-size:16px;padding:0 6px}
+.f{display:flex;flex-direction:column;gap:4px;min-width:0}
+.f.wide{grid-column:1/-1}
+.f label{font-size:12.5px;color:var(--muted);font-weight:500}
+select{font:500 16px var(--mono);padding:9px 10px;border-radius:9px;border:1px solid var(--line);background:var(--bg);color:var(--fg);width:100%;min-height:42px}
+.checks{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:8px}
+.pill{display:flex;align-items:center;gap:8px;border:1px solid var(--line);border-radius:999px;padding:8px 13px;font-size:14px;background:var(--bg);cursor:pointer}
+.pill input{width:19px;height:19px;accent-color:var(--accent);margin:0}
+input[type=range]{width:100%;accent-color:var(--accent)}
+.hint{grid-column:1/-1;font-size:12.5px;color:var(--muted);margin:0}
+.sig{display:flex;align-items:center;gap:8px}
+.sig select{width:auto;min-width:76px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>Difference Inducer <span class="ver">v9</span></h1>
+    <p class="sub">A metronome that hands you a word every few bars: a tempo marking, a jazz feel, a color, an animal. Play the same time, differently. Each word fades in slowly over the last third of a bar, lands on the downbeat, then slowly fades away, leaving a stretch with nothing to read.</p>
+  </header>
+
+  <div class="transport">
+    <button id="play" class="primary" type="button">Start</button>
+    <label class="typeSel" for="cat">Type <select id="cat"></select></label>
+    <button id="shareBtn" type="button">Share</button>
+    <span class="hintk">Space starts and stops</span>
+  </div>
+
+  <section id="sharePanel" class="stage" hidden style="min-height:0;align-items:center;text-align:center">
+    <img src="qr-code.png" alt="QR code for the Difference Inducer" width="220" height="220" style="border-radius:12px;background:#fff;padding:8px">
+    <div style="font:600 15px var(--mono);overflow-wrap:anywhere" id="shareUrl">https://sniggihwerdna.github.io/difference-inducer/</div>
+    <div style="display:flex;gap:10px;flex-wrap:wrap;justify-content:center"><button id="copyBtn" type="button">Copy link</button><button id="closeShare" type="button">Close</button></div>
+    <p class="hint" style="text-align:center">Scan with a phone camera, or send the link. It works in any browser, no sign-in.</p>
+  </section>
+  <section class="stage" aria-live="polite">
+    <div class="wordBox" id="wordBox"><div class="word idle on" id="wA">Press Start</div><div class="word" id="wB"></div></div>
+    <div class="stageFoot">
+      <div class="dots" id="dots"></div>
+      <div class="info"><span id="barInfo"></span> <span id="restTag"></span></div>
+    </div>
+  </section>
+
+  <form id="opts" autocomplete="off">
+    <fieldset>
+      <legend>Metronome</legend>
+      <div class="f wide"><label for="bpm">Tempo: <b id="bpmV">90</b> beats per minute</label><input id="bpm" type="range" min="30" max="260" step="1" value="90"></div>
+      <div class="f wide"><label for="hyper">Total bars between downbeats: <b id="hyperV">2</b></label><input id="hyper" type="range" min="1" max="4" step="1" value="2"></div>
+      <div class="f"><label>Time signature</label>
+        <div class="sig"><select id="num"></select><span>/</span><select id="den"><option>2</option><option selected>4</option><option>8</option><option>16</option></select></div></div>
+      <div class="f"><label for="countIn">Count-in</label><select id="countIn"><option value="1" selected>1 bar</option><option value="0">None</option></select></div>
+      <div class="checks" role="group" aria-label="What clicks">
+        <label class="pill"><input id="cDown" type="checkbox" checked>Downbeat</label>
+        <label class="pill"><input id="cPulse" type="checkbox">Pulse</label>
+        <label class="pill"><input class="pk" data-n="1" type="checkbox" checked>1 pick-up</label>
+        <label class="pill"><input class="pk" data-n="2" type="checkbox">2 pick-ups</label>
+        <label class="pill"><input class="pk" data-n="3" type="checkbox">3 pick-ups</label>
+        <label class="pill"><input id="big" type="checkbox">Big downbeat &amp; pick-ups</label>
+      </div>
+      <div class="f"><label for="rests">Total bars (1 played, the rest silent)</label>
+        <select id="rests"><option value="0" selected>1 (no silent bars)</option><option value="1">2</option><option value="2">3</option><option value="3">4</option><option value="4">5</option><option value="6">7</option><option value="8">9</option></select></div>
+      <p class="hint">Big downbeat &amp; pick-ups swaps the clicks for swells: a deep, full-range tone that rises in ahead of the downbeat, peaks on it and fades out, with shorter swells on the pick-ups stepping up the scale into it. With 2–4 total bars between downbeats, only the first bar of each group gets the downbeat click; the other bars click beat 1 as a pulse. Pick-ups (the last 1, 2 or 3 beats, in a brighter sound) lead only into those downbeats. Rest bars are silent, except for pick-ups into a played downbeat.</p>
+      <div class="f wide"><label for="vol">Click volume</label><input id="vol" type="range" min="0" max="1" step="0.01" value="0.8"></div>
+    </fieldset>
+
+    <fieldset>
+      <legend>Suggestions</legend>
+      <div class="f"><label for="barsPer">Bars per word</label>
+        <select id="barsPer"><option>1</option><option>2</option><option>3</option><option>4</option><option>6</option><option selected>8</option><option>12</option><option>16</option></select></div>
+      <div class="f"><label for="when">Next word fades in, last bar</label>
+        <select id="when"><option value="0.5">Halfway through</option><option value="0.667" selected>⅔ through</option><option value="0.75">¾ through</option><option value="1">On the downbeat</option></select></div>
+      <p class="hint" id="catHint"></p>
+      <p class="hint">Rest bars count toward the bars per word. Words don't repeat until the whole list has gone by.</p>
+    </fieldset>
+  </form>
+</div>
+
+<script>
+(() => {
+const $=id=>document.getElementById(id);
+// ---------- word sets ----------
+const SETS={
+  classical:{name:"Classical terms",words:["allegretto","scherzo","pastoral","maestoso","dolce","agitato","cantabile","grazioso","misterioso","giocoso","lamentoso","tranquillo","appassionato","brillante","con fuoco","sotto voce","leggiero","pesante","sostenuto","espressivo","animato","risoluto","scherzando","morendo","marcato","legato","staccato","furioso","lugubre","nobilmente","semplice","capriccioso","largo","andante","presto","adagio","vivace","rubato","alla marcia","lullaby","chorale","fanfare","nocturne","toccata","minuet","barcarolle","elegy","fugato"]},
+  jazz:{name:"Jazz",words:["cool","hot","free","swinging","bebop","laid back","on top","behind the beat","smoky","bluesy","greasy","funky","modal","angular","lyrical","burning","ballad","gospel","Latin","bossa","stride","hard bop","sparse","outside","inside","soulful","shout chorus","two-feel","double-time","half-time","sweet","honking","whispered","call and response","riffing","Dixieland","after hours","smoldering","preaching"]},
+  pop:{name:"Pop",words:["edgy","bouncy","aggressive","chill","dreamy","anthemic","gritty","glossy","moody","upbeat","lo-fi","punchy","breezy","brooding","groovy","sultry","hypnotic","euphoric","raw","bubbly","swaggering","melancholy","driving","quirky","cinematic","nostalgic","stomping","playful","defiant","dancefloor","garage","power ballad","hooky","minimal","glittery","heartbroken","summery","late-night"]},
+  colors:{name:"Colors",words:["crimson","ochre","indigo","gold","ash grey","neon green","sepia","ivory","rust","teal","violet","charcoal","scarlet","amber","turquoise","lavender","olive","coral","midnight blue","silver","jet black","snow white","pastel pink","burnt orange","emerald","mustard","plum","sky blue","copper","moss"]},
+  textures:{name:"Textures & shapes",words:["rough","smooth","jagged","round","heavy","weightless","transparent","dense","hollow","sparkling","foggy","sharp","velvet","brittle","silky","gravelly","glassy","sticky","elastic","spiky","wavy","spiral","zigzag","square","frayed","polished","crumbling","feathery","liquid","knotted"]},
+  animals:{name:"Animals",words:["horse","bear","caterpillar","hummingbird","elephant","snake","cat","kangaroo","sloth","cheetah","penguin","frog","eagle","jellyfish","crab","bull","mouse","whale","owl","monkey","giraffe","spider","rabbit","octopus","flamingo","wolf","tortoise","bee","peacock","hippo","squirrel","dragonfly","crow","lion","seal","gecko"]},
+  weather:{name:"Weather & nature",words:["thunderstorm","drizzle","heatwave","fog bank","avalanche","breeze","ocean swell","blizzard","sunrise","dusk","hailstorm","tide pool","waterfall","wildfire","rainbow","drought","monsoon","frost","earthquake","volcano","desert wind","meadow","glacier","lightning","morning dew","whirlpool","eclipse","falling leaves","snowfall"]},
+  moods:{name:"Moods & characters",words:["angry","shy","proud","sneaky","sleepy","nervous","joyful","lonely","flirtatious","stubborn","curious","smug","panicked","tender","grumpy","heroic","mischievous","regal","clumsy","wistful","bored","determined","suspicious","triumphant","embarrassed","serene","frantic","sarcastic","hopeful","haunted"]},
+  movement:{name:"Movement",words:["march","waltz","stumble","tiptoe","sprint","float","swagger","tumble","glide","stomp","skip","crawl","spin","sway","leap","shuffle","limp","strut","drift","bounce","sneak","charge","ripple","wobble","slide","hop","trudge","pirouette","freefall","limbo"]},
+  geometry:{name:"Geometry",gen:"geo"},
+  num1:{name:"Numbers: singles",gen:"single"},
+  num2:{name:"Numbers: pairs",gen:"pair"},
+  num12:{name:"Numbers: singles & pairs",gen:"both"},
+  places:{name:"Places",words:["cathedral","subway","desert","nightclub","carnival","library","rainforest","harbor","hospital hallway","ballroom","back alley","mountaintop","laundromat","space station","cave","train station","rooftop","haunted house","beach bonfire","factory","temple","diner at 3 a.m.","marketplace","empty stadium","attic","submarine","castle","playground","airport","greenhouse"]}
+};
+const ORDER=["classical","jazz","pop","colors","geometry","textures","animals","weather","moods","movement","places","num1","num2","num12","mix"];
+ORDER.forEach(k=>$("cat").add(new Option(k==="mix"?"Mix: all of them":SETS[k].name,k)));
+for(let n=1;n<=15;n++) $("num").add(new Option(String(n),String(n)));
+$("num").value="4";
+
+// shuffle bags so words don't repeat until the list runs out
+const bags={};
+// ---------- colors: each name with its color; the word is drawn in a slightly shifted shade ----------
+const HEX={"crimson":"#B3122E","ochre":"#C8892B","indigo":"#3F3D99","gold":"#D9A520","ash grey":"#A9ABA6","neon green":"#39FF5A","sepia":"#8A6A45","ivory":"#F4EFDC","rust":"#B0471F","teal":"#1F8A84",
+  "violet":"#7F3FBF","charcoal":"#36393D","scarlet":"#E2261C","amber":"#FFB000","turquoise":"#33C9C0","lavender":"#B9A7E0","olive":"#7A7A2A","coral":"#FF7F64","midnight blue":"#1B2551","silver":"#C4C7CC",
+  "jet black":"#0E0E10","snow white":"#FAFBFC","pastel pink":"#F6C3D2","burnt orange":"#CC5500","emerald":"#1E9E5E","mustard":"#D8B02F","plum":"#7D3C67","sky blue":"#7CC3EE","copper":"#B8703A","moss":"#6B7F3A"};
+function shade(hex){ let r=parseInt(hex.slice(1,3),16)/255,g=parseInt(hex.slice(3,5),16)/255,b=parseInt(hex.slice(5,7),16)/255;
+  const mx=Math.max(r,g,b),mn=Math.min(r,g,b); let h=0,s=0,l=(mx+mn)/2; const d=mx-mn;
+  if(d){ s=l>0.5?d/(2-mx-mn):d/(mx+mn); h=mx===r?((g-b)/d+(g<b?6:0)):mx===g?(b-r)/d+2:(r-g)/d+4; h*=60; }
+  l = l>0.55 ? l-0.2 : l+0.2; h=(h+10)%360;                     // a little darker or lighter, and nudged in hue
+  return `hsl(${h.toFixed(0)} ${(s*100).toFixed(0)}% ${(l*100).toFixed(0)}%)`; }
+
+// ---------- geometry: randomized drawings (viewBox 400 × 240) ----------
+const R=(a,b)=>a+Math.random()*(b-a), RI=(a,b)=>Math.floor(R(a,b+1));
+const svgWrap=(inner,stroke=6)=>`<svg viewBox="0 0 400 240" fill="none" stroke="currentColor" stroke-width="${stroke}" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${inner}</svg>`;
+function smoothPath(pts,closed){ let d=`M${pts[0][0].toFixed(1)} ${pts[0][1].toFixed(1)}`; const n=pts.length;
+  for(let i=0;i<(closed?n:n-1);i++){ const p0=closed?pts[(i-1+n)%n]:pts[Math.max(i-1,0)], p1=pts[i], p2=pts[(i+1)%n], p3=closed?pts[(i+2)%n]:pts[Math.min(i+2,n-1)]; const c1=[p1[0]+(p2[0]-p0[0])/6,p1[1]+(p2[1]-p0[1])/6], c2=[p2[0]-(p3[0]-p1[0])/6,p2[1]-(p3[1]-p1[1])/6];
+    d+=` C${c1[0].toFixed(1)} ${c1[1].toFixed(1)} ${c2[0].toFixed(1)} ${c2[1].toFixed(1)} ${p2[0].toFixed(1)} ${p2[1].toFixed(1)}`; }
+  return d+(closed?"Z":""); }
+const GEO={
+  "circle":()=>svgWrap(`<circle cx="200" cy="120" r="${RI(70,100)}"/>`),
+  "triangle":()=>{ const t=RI(20,40); return svgWrap(`<path d="M200 ${t} L${RI(300,340)} ${240-t} L${RI(60,100)} ${240-t}Z"/>`); },
+  "square":()=>{ const sz=RI(140,180), a=R(-12,12); return svgWrap(`<rect x="${200-sz/2}" y="${120-sz/2}" width="${sz}" height="${sz}" transform="rotate(${a.toFixed(1)} 200 120)"/>`); },
+  "star":()=>{ const k=RI(5,8), ro=100, ri=R(38,55); let p=[]; for(let i=0;i<k*2;i++){ const r=i%2?ri:ro, a=Math.PI*i/k-Math.PI/2; p.push([200+r*Math.cos(a),120+r*Math.sin(a)]); } return svgWrap(`<path d="M${p.map(q=>q.map(v=>v.toFixed(1)).join(" ")).join(" L")}Z"/>`); },
+  "spiral":()=>{ let d="", turns=R(3,5); for(let i=0;i<=360;i++){ const t=i/360*turns*2*Math.PI, r=4+t*(100/(turns*2*Math.PI)); d+=(i?" L":"M")+(200+r*Math.cos(t)).toFixed(1)+" "+(120+r*Math.sin(t)).toFixed(1); } return svgWrap(`<path d="${d}"/>`,5); },
+  "zigzag":()=>{ const n=RI(6,14), amp=R(40,90); let d=""; for(let i=0;i<=n;i++) d+=(i?" L":"M")+(20+i*360/n).toFixed(1)+" "+(120+(i%2?-amp:amp)).toFixed(1); return svgWrap(`<path d="${d}"/>`); },
+  "squiggle":()=>{ const f=R(2,5), amp=R(30,70), ph=R(0,6); let p=[]; for(let i=0;i<=24;i++){ const x=20+i*15; p.push([x,120+amp*Math.sin(ph+i/24*f*2*Math.PI)*R(0.6,1.1)]); } return svgWrap(`<path d="${smoothPath(p,false)}"/>`); },
+  "scribble":()=>{ let p=[]; for(let i=0;i<RI(10,16);i++) p.push([R(40,360),R(30,210)]); return svgWrap(`<path d="${smoothPath(p,false)}"/>`,4); },
+  "sparse dots":()=>{ let c="", n=RI(3,6); for(let i=0;i<n;i++) c+=`<circle cx="${(30+i*340/(n-1)+R(-15,15)).toFixed(1)}" cy="${R(60,180).toFixed(1)}" r="${R(6,14).toFixed(1)}" fill="currentColor" stroke="none"/>`; return svgWrap(c); },
+  "dense dots":()=>{ let c="", cx=R(150,250), cy=R(90,150); for(let i=0;i<160;i++){ const a=R(0,6.283), r=Math.abs(R(-1,1)*R(0,1))*110; c+=`<circle cx="${(cx+r*Math.cos(a)*1.4).toFixed(1)}" cy="${(cy+r*Math.sin(a)*0.8).toFixed(1)}" r="${R(1.5,4).toFixed(1)}" fill="currentColor" stroke="none"/>`; } return svgWrap(c); },
+  "gaps":()=>{ let c="", x=20; while(x<370){ const len=R(10,70); c+=`<line x1="${x.toFixed(1)}" y1="120" x2="${Math.min(380,x+len).toFixed(1)}" y2="120"/>`; x+=len+R(15,70); } return svgWrap(c,8); },
+  "staircase":()=>{ const n=RI(4,7), w=340/n, h=180/n; let d=`M30 ${210}`; for(let i=0;i<n;i++){ d+=` L${(30+i*w).toFixed(1)} ${(210-(i+1)*h).toFixed(1)} L${(30+(i+1)*w).toFixed(1)} ${(210-(i+1)*h).toFixed(1)}`; } return svgWrap(`<path d="${d}"/>`); },
+  "ripples":()=>{ let c="", n=RI(4,7); for(let i=1;i<=n;i++) c+=`<circle cx="200" cy="120" r="${(i*105/n).toFixed(1)}" stroke-width="${(7-i*0.6).toFixed(1)}"/>`; return svgWrap(c); },
+  "burst":()=>{ let c="", n=RI(14,28); for(let i=0;i<n;i++){ const a=i/n*6.283, r1=R(20,40), r2=R(70,110); c+=`<line x1="${(200+r1*Math.cos(a)).toFixed(1)}" y1="${(120+r1*Math.sin(a)).toFixed(1)}" x2="${(200+r2*Math.cos(a)).toFixed(1)}" y2="${(120+r2*Math.sin(a)).toFixed(1)}"/>`; } return svgWrap(c,4); },
+  "grid":()=>{ let c="", cols=RI(5,9), rows=RI(3,5); for(let i=0;i<=cols;i++) c+=`<line x1="${(40+i*320/cols).toFixed(1)}" y1="30" x2="${(40+i*320/cols).toFixed(1)}" y2="210"/>`; for(let j=0;j<=rows;j++) c+=`<line x1="40" y1="${(30+j*180/rows).toFixed(1)}" x2="360" y2="${(30+j*180/rows).toFixed(1)}"/>`; return svgWrap(c,3); },
+  "static":()=>{ let c=""; for(let i=0;i<700;i++){ const g=RI(30,230); c+=`<rect x="${RI(0,396)}" y="${RI(0,236)}" width="${RI(2,6)}" height="${RI(2,4)}" fill="rgb(${g},${g},${g})" stroke="none"/>`; } return svgWrap(c); },
+  "blob":()=>{ let p=[], n=RI(6,9); for(let i=0;i<n;i++){ const a=i/n*6.283, r=R(55,100); p.push([200+r*Math.cos(a)*1.3,120+r*Math.sin(a)*0.95]); } return svgWrap(`<path d="${smoothPath(p,true)}" fill="currentColor" fill-opacity="0.15"/>`); },
+  "waves":()=>{ let c=""; const k=RI(3,5), f=R(2,4); for(let j=0;j<k;j++){ let p=[]; for(let i=0;i<=20;i++) p.push([20+i*18, 50+j*(140/(k-1))+18*Math.sin(f*i/20*6.283+j)]); c+=`<path d="${smoothPath(p,false)}"/>`; } return svgWrap(c,4); },
+  "crosshatch":()=>{ let c=""; for(let i=-240;i<400;i+=RI(18,30)) c+=`<line x1="${i}" y1="0" x2="${i+240}" y2="240"/>`; for(let i=0;i<640;i+=RI(22,36)) c+=`<line x1="${i}" y1="0" x2="${i-240}" y2="240"/>`; return svgWrap(c,2.5); },
+  "two islands":()=>svgWrap(`<circle cx="${RI(50,90)}" cy="${RI(80,160)}" r="${RI(18,30)}" fill="currentColor" stroke="none"/><circle cx="${RI(310,350)}" cy="${RI(80,160)}" r="${RI(18,30)}" fill="currentColor" stroke="none"/>`)
+};
+const GEO_NAMES=Object.keys(GEO);
+
+// numbers: singles 1–9 (shuffled, no repeats until all 9 have gone by) and pairs of two different numbers
+const NUMS=["1","2","3","4","5","6","7","8","9"];
+let lastPair="";
+function genNumber(kind){
+  if(kind==="both") kind=Math.random()<0.5?"single":"pair";
+  if(kind==="single") return drawFrom("_single",NUMS);
+  let w; do{ const a=1+Math.floor(Math.random()*9); let b=1+Math.floor(Math.random()*8); if(b>=a) b++; w=a+" & "+b; }while(w===lastPair);
+  lastPair=w; return w;
+}
+function drawFrom(key,list){
+  if(!bags[key]||!bags[key].length){ const a=[...list]; for(let i=a.length-1;i>0;i--){ const j=Math.floor(Math.random()*(i+1)); [a[i],a[j]]=[a[j],a[i]]; } if(bags[key]&&bags[key].last===a[a.length-1]) a.unshift(a.pop()); bags[key]=a; }
+  const w=bags[key].pop(); bags[key].last=w; return w;
+}
+function draw(cat){
+  if(cat==="mix"){ const ks=Object.keys(SETS).filter(k=>k!=="num1"&&k!=="num2"); const k=ks[Math.floor(Math.random()*ks.length)]; const d=draw(k); return {...d, from:SETS[k].gen==="geo"?null:SETS[k].gen?"Numbers":SETS[k].name}; }
+  if(SETS[cat].gen==="geo"){ const n=drawFrom("_geo",GEO_NAMES); return {w:n, svg:GEO[n](), from:null}; }
+  if(SETS[cat].gen) return {w:genNumber(SETS[cat].gen), from:null};
+  if(cat==="colors"){ const w=drawFrom("colors",SETS.colors.words); return {w, color:HEX[w], from:null}; }
+  if(!bags[cat]||!bags[cat].length){ const a=[...SETS[cat].words]; for(let i=a.length-1;i>0;i--){ const j=Math.floor(Math.random()*(i+1)); [a[i],a[j]]=[a[j],a[i]]; } if(bags[cat]&&bags[cat].last===a[a.length-1]) a.unshift(a.pop()); bags[cat]=a; }
+  const w=bags[cat].pop(); bags[cat].last=w; return {w, from:null};
+}
+function catHint(){ const k=$("cat").value, g=SETS[k]&&SETS[k].gen;
+  $("catHint").textContent = k==="mix" ? "Words come from every set, including numbers, with the set's name shown under each word."
+    : g==="geo" ? "Drawings instead of words: shapes, squiggles, spaces between, static. "+GEO_NAMES.length+" kinds, drawn fresh each time."
+    : k==="colors" ? "The screen shows the color itself, with its name in a slightly different shade."
+    : g==="single" ? "Single numbers from 1 to 9. All nine go by before any repeats."
+    : g==="pair" ? "Pairs of two different numbers from 1 to 9, like 3 & 7."
+    : g==="both" ? "A mix of single numbers (1–9) and pairs like 3 & 7."
+    : SETS[k].words.length+" words, for example: "+SETS[k].words.slice(0,4).join(", ")+"…"; }
+
+// ---------- audio ----------
+let ctx=null, master=null;
+function ensureAudio(){
+  if(!ctx){ ctx=new (window.AudioContext||window.webkitAudioContext)(); const comp=ctx.createDynamicsCompressor(); master=ctx.createGain(); master.gain.value=+$("vol").value; master.connect(comp); comp.connect(ctx.destination); }
+  if(ctx.state!=="running") ctx.resume();
+}
+$("vol").addEventListener("input",()=>{ if(master) master.gain.setTargetAtTime(+$("vol").value,ctx.currentTime,.02); });
+const SND={ down:[1568,"sine",0.9,0.07], pulse:[1046,"sine",0.5,0.045], pick:[2093,"triangle",0.55,0.06], countA:[1318,"sine",0.7,0.06], count:[988,"sine",0.5,0.05] };
+// "Big" sounds: full-range layers (low thump, mid body, top click, noise attack) rather than just louder
+let noiseBuf=null;
+function noiseHit(at,type,freq,q,peak,dec,dest=master){
+  if(!noiseBuf){ noiseBuf=ctx.createBuffer(1,ctx.sampleRate,ctx.sampleRate); const d=noiseBuf.getChannelData(0); for(let i=0;i<d.length;i++) d[i]=Math.random()*2-1; }
+  const src=ctx.createBufferSource(), f=ctx.createBiquadFilter(), g=ctx.createGain(); src.buffer=noiseBuf; f.type=type; f.frequency.value=freq; f.Q.value=q;
+  g.gain.setValueAtTime(0.0001,at); g.gain.exponentialRampToValueAtTime(peak,at+0.002); g.gain.exponentialRampToValueAtTime(0.0001,at+dec);
+  src.connect(f); f.connect(g); g.connect(dest); src.start(at,Math.random()*0.5); src.stop(at+dec+0.05);
+}
+function voice(at,type,f0,f1,peak,dec,sweep,dest=master){ const o=ctx.createOscillator(), g=ctx.createGain(); o.type=type; o.frequency.setValueAtTime(f0,at);
+  if(f1) o.frequency.exponentialRampToValueAtTime(f1,at+(sweep||dec*0.6));
+  g.gain.setValueAtTime(0.0001,at); g.gain.exponentialRampToValueAtTime(peak,at+0.003); g.gain.exponentialRampToValueAtTime(0.0001,at+dec);
+  o.connect(g); g.connect(dest); o.start(at); o.stop(at+dec+0.03); }
+// swell: a pitched tone that rises in before the beat, peaks on it, and dies away after
+function swell(at,freq,type,peak,lead,tail,dest,detune=0){
+  const o=ctx.createOscillator(), g=ctx.createGain(); o.type=type; o.frequency.value=freq; o.detune.value=detune;
+  const t0=Math.max(ctx.currentTime,at-lead);
+  g.gain.setValueAtTime(0.0001,t0); g.gain.linearRampToValueAtTime(peak,at);
+  g.gain.setTargetAtTime(0.0001,at,tail/4);
+  o.connect(g); g.connect(dest); o.start(t0); o.stop(at+tail+0.1);
+}
+const swellLead=()=>Math.min(0.7,Math.max(0.12,beatDur()*0.75));   // how far ahead of the beat the swell starts
+function bigDown(at){
+  const bd=beatDur(), lead=swellLead(), tail=Math.min(2.2,Math.max(0.5,bd*1.6));
+  const bus=ctx.createGain(), lp=ctx.createBiquadFilter(); lp.type="lowpass"; lp.frequency.value=2400; lp.Q.value=0.4;
+  bus.gain.value=0.55; bus.connect(master); lp.connect(bus);
+  // D in octaves plus a fifth: low to high
+  swell(at,36.71,"sine",0.45,lead,tail,lp);             // D1
+  swell(at,73.42,"triangle",0.42,lead,tail,lp);         // D2
+  swell(at,146.83,"sawtooth",0.19,lead,tail*0.9,lp,-6); // D3
+  swell(at,146.83,"sawtooth",0.19,lead,tail*0.9,lp,6);
+  swell(at,220,"triangle",0.24,lead,tail*0.8,lp);       // A3
+  swell(at,293.66,"triangle",0.22,lead,tail*0.7,lp);    // D4
+  swell(at,587.33,"sine",0.12,lead,tail*0.6,lp);
+  swell(at,880,"sine",0.05,lead,tail*0.5,lp);           // A5        // D5
+  voice(at,"sine",1568,1500,0.22,0.05,0,bus);           // soft tick right on the beat, for timing
+  noiseHit(at,"highpass",6000,0.5,0.08,tail*0.5,bus);   // air
+}
+function bigPick(at,step,total){                         // shorter swells stepping up the scale into the D
+  const bd=beatDur(), lead=Math.min(0.35,Math.max(0.06,bd*0.4)), tail=Math.min(0.6,Math.max(0.15,bd*0.6));
+  const notes=[220,246.94,277.18].slice(3-total);        // A, B, C♯ (leading tone last)
+  const f=notes[Math.min(step,notes.length-1)]||277.18;
+  const bus=ctx.createGain(); bus.gain.value=0.5; bus.connect(master);
+  swell(at,f/2,"triangle",0.35,lead,tail,bus);
+  swell(at,f,"triangle",0.3,lead,tail,bus);
+  swell(at,f*2,"sine",0.1,lead,tail*0.7,bus);
+  voice(at,"triangle",2093,1700,0.16,0.04,0,bus);      // soft tick
+}
+function click(at,kind,step,total){
+  if($("big").checked && kind==="down") return bigDown(at);
+  if($("big").checked && kind==="pick") return bigPick(at,step||0,total||1);
+  const [f,type,peak,dec]=SND[kind]; const o=ctx.createOscillator(), g=ctx.createGain(); o.type=type; o.frequency.setValueAtTime(f,at);
+  if(kind==="pick") o.frequency.exponentialRampToValueAtTime(f*0.8,at+dec);
+  g.gain.setValueAtTime(0.0001,at); g.gain.exponentialRampToValueAtTime(peak,at+0.002); g.gain.exponentialRampToValueAtTime(0.0001,at+dec);
+  o.connect(g); g.connect(master); o.start(at); o.stop(at+dec+0.02); }
+
+// ---------- settings read live ----------
+const beats=()=>+$("num").value, beatDur=()=>60/+$("bpm").value;
+const pickN=()=>{ const c=[...document.querySelectorAll(".pk")].find(x=>x.checked); return c?Math.min(+c.dataset.n, Math.max(0,beats()-1)):0; };
+document.querySelectorAll(".pk").forEach(x=>x.addEventListener("change",()=>{ if(x.checked) document.querySelectorAll(".pk").forEach(y=>{ if(y!==x) y.checked=false; }); if(!playing) drawDots(null); }));
+["cDown","cPulse","rests","num"].forEach(id=>$(id).addEventListener("change",()=>{ if(!playing) drawDots(null); }));
+
+// what each beat of a bar does: "down" | "pulse" | "pick" | "" (silent); count-in bars click every beat
+function barPlan(isCount,isRest,nextPlayed,isDownBar=true,nextIsDown=true){
+  const n=beats(), pk=nextPlayed&&nextIsDown?pickN():0, plan=[];
+  for(let i=0;i<n;i++){
+    if(isCount){ plan.push(i===0?"countA":"count"); continue; }
+    const isPick = pk>0 && i>=n-pk && i>0;
+    if(isRest) plan.push(isPick?"pick":"");
+    else if(i===0) plan.push(isDownBar ? ($("cDown").checked?"down":"") : ($("cPulse").checked?"pulse":""));
+    else if(isPick) plan.push("pick");
+    else plan.push($("cPulse").checked?"pulse":"");
+  }
+  return plan;
+}
+
+// ---------- sequencing ----------
+// after a word's downbeat: hold briefly, then fade out over about two-thirds of the time
+// left before the next word starts fading in, so roughly the last third is blank
+function pushFadeOut(down, barDur, bd){
+  const per=+$("barsPer").value, frac=+$("when").value;
+  const gap=(per-1)*barDur + (frac>=1?barDur:barDur*frac);       // downbeat → next fade-in
+  const hold=Math.min(bd*0.5, gap*0.1);
+  vis.push({t:down+hold, kind:"fadeout", dur:Math.max(0.3,(gap-hold)*0.65)});
+}
+let playing=false, timer=0, raf=0, nextTime=0, bar=0, barInWord=0, vis=[], wakeLock=null;
+function scheduleBar(){
+  // with R rest bars, bars go: play, rest × R, play, rest × R, …
+  const R=+$("rests").value, L=R+1, pos = bar<0 ? -1 : bar%L;
+  const isCount = bar<0, isRest = !isCount && pos>0, nextPlayed = isCount || pos===L-1;
+  // downbeat every H bars (counted across played and rest bars)
+  const H=+$("hyper").value, isDownBar = bar<0 || bar%H===0, nextIsDown = isCount || (bar+1)%H===0;
+  const n=beats(), bd=beatDur(), t0=nextTime, dur=n*bd, plan=barPlan(isCount,isRest,nextPlayed,isDownBar,nextIsDown);
+  const per=+$("barsPer").value;
+  vis.push({t:t0,kind:"bar",plan,isCount,isRest,restNo:pos,restOf:R,inWord:barInWord,per});
+  const firstPick=plan.indexOf("pick"), nPick=plan.filter(k=>k==="pick").length;
+  plan.forEach((k,i)=>{ if(k) click(t0+i*bd,k,i-firstPick,nPick); vis.push({t:t0+i*bd,kind:"beat",i}); });
+  const last = isCount || barInWord>=per-1;
+  if(last){ const frac=+$("when").value, at=frac>=1?t0+dur:t0+dur*frac, fade=frac>=1?0.25:Math.max(0.2,dur*(1-frac));
+    vis.push({t:at,kind:"word",fade,...draw($("cat").value)});
+    pushFadeOut(t0+dur, dur, bd); }
+  if(!isCount) barInWord = last?0:barInWord+1;
+  vis.sort((a,b)=>a.t-b.t);
+  nextTime=t0+dur; bar++;
+}
+function scheduler(){ const ahead=document.hidden?1.5:($("big").checked?swellLead()+0.1:0.15); while(playing && nextTime<ctx.currentTime+ahead) scheduleBar(); timer=setTimeout(scheduler,25); }
+
+// ---------- display ----------
+let front="wA";
+// a different typeface for each word (system fallbacks keep the variety when offline)
+const FONTS=['"Bricolage Grotesque", system-ui, sans-serif','"Playfair Display", Georgia, serif','"Abril Fatface", "Didot", serif','"Bebas Neue", Impact, sans-serif','"Caveat", "Bradley Hand", cursive',
+  '"Space Mono", "Courier New", monospace','"Rubik Mono One", "Arial Black", sans-serif','"Permanent Marker", "Marker Felt", cursive','"DM Serif Display", Georgia, serif','"Archivo Black", "Arial Black", sans-serif',
+  '"Fraunces", "Palatino", serif','"Righteous", "Futura", sans-serif','"Cormorant Garamond", Garamond, serif','"Shrikhand", "Cooper Black", serif','"Syne", "Avenir Next", sans-serif'];
+let lastFont=-1; function nextFont(){ let i; do{ i=Math.floor(Math.random()*FONTS.length); }while(i===lastFont); lastFont=i; return FONTS[i]; }
+function showWord(v){
+  const out=$(front), inc=$(front==="wA"?"wB":"wA");
+  [out,inc].forEach(e=>{ e.style.setProperty("--fade",v.fade+"s"); e.style.setProperty("--ease","ease-in-out"); });
+  inc.innerHTML=""; inc.classList.remove("swatch","visual"); inc.style.background=""; inc.style.color=""; inc.style.fontFamily=""; inc.style.fontSize="";
+  if(v.svg){ inc.classList.add("visual"); inc.innerHTML=v.svg; const c=document.createElement("small"); c.textContent=v.w; inc.appendChild(c); }
+  else { inc.textContent=v.w; inc.style.fontFamily=nextFont(); if(v.w.length>12) inc.style.fontSize="clamp(36px,9vw,104px)"; }
+  if(v.color){ inc.classList.add("swatch"); inc.style.background=v.color; inc.style.color=shade(v.color); }
+  if(v.from){ const s=document.createElement("small"); s.textContent=v.from; if(v.color) s.style.color="inherit"; inc.appendChild(s); }
+  inc.classList.remove("idle","leaving","fading"); void inc.offsetWidth; inc.classList.add("on");
+  out.classList.remove("on"); out.classList.add("leaving"); front=inc.id;
+}
+let curPlan=null;
+function drawDots(plan){
+  const p=plan||barPlan(false,false,true), host=$("dots"); host.textContent="";
+  p.forEach((k,i)=>{ const d=document.createElement("div"); d.className="dot "+(k==="down"||k==="countA"?"click down":k==="pulse"||k==="count"?"click":k==="pick"?"pick":"silent"); d.textContent=i+1; host.appendChild(d); });
+  curPlan=p;
+}
+function show(v){
+  if(v.kind==="bar"){ drawDots(v.plan);
+    $("barInfo").innerHTML = v.isCount ? "<b>Count-in</b>" : "Bar <b>"+(v.inWord+1)+"</b> of "+v.per;
+    $("restTag").innerHTML = v.isRest ? '<span class="tag rest">rest'+(v.restOf>1?" "+v.restNo+" of "+v.restOf:"")+'</span>' : ""; }
+  else if(v.kind==="beat"){ [...$("dots").children].forEach((d,i)=>d.classList.toggle("now",i===v.i)); }
+  else if(v.kind==="word") showWord(v);
+  else if(v.kind==="fadeout"){ const el=$(front); el.style.setProperty("--fade",v.dur+"s"); el.style.setProperty("--ease","linear"); el.classList.remove("on"); el.classList.add("fading"); }
+}
+function frame(){ if(!playing) return; const now=ctx.currentTime; while(vis.length&&vis[0].t<=now) show(vis.shift()); raf=requestAnimationFrame(frame); }
+
+async function start(){
+  ensureAudio(); playing=true; $("play").textContent="Stop";
+  try{ if("wakeLock" in navigator) wakeLock=await navigator.wakeLock.request("screen"); }catch(e){}
+  { const el=$(front); if(el.classList.contains("idle")){ el.style.setProperty("--fade","0.3s"); el.classList.remove("on"); } }
+  vis=[]; barInWord=0; bar = +$("countIn").value ? -1 : 0; nextTime=ctx.currentTime+0.1;
+  if(bar===0){ show({kind:"word",fade:0.3,...draw($("cat").value)}); pushFadeOut(nextTime, beats()*beatDur(), beatDur()); }
+  scheduler(); frame();
+}
+function stop(){
+  playing=false; clearTimeout(timer); cancelAnimationFrame(raf); $("play").textContent="Start";
+  try{ wakeLock&&wakeLock.release(); }catch(e){} wakeLock=null;
+  if(master){ const old=master; old.gain.setTargetAtTime(0,ctx.currentTime,.01); setTimeout(()=>old.disconnect(),100);
+    const comp=ctx.createDynamicsCompressor(); master=ctx.createGain(); master.gain.value=+$("vol").value; master.connect(comp); comp.connect(ctx.destination); }
+  $("barInfo").textContent=""; $("restTag").textContent=""; drawDots(null);
+}
+$("play").addEventListener("click",()=>playing?stop():start());
+document.addEventListener("keydown",e=>{ if(e.code==="Space" && !["SELECT","INPUT"].includes(e.target.tagName)){ e.preventDefault(); playing?stop():start(); } });
+$("bpm").addEventListener("input",()=>$("bpmV").textContent=$("bpm").value);
+$("hyper").addEventListener("input",()=>{ $("hyperV").textContent=$("hyper").value; });
+$("cat").addEventListener("change",catHint);
+document.addEventListener("visibilitychange",async()=>{ if(!document.hidden && playing){ if(ctx.state!=="running") ctx.resume(); try{ if("wakeLock" in navigator && !wakeLock) wakeLock=await navigator.wakeLock.request("screen"); }catch(e){} } });
+catHint(); drawDots(null);
+$("shareBtn").addEventListener("click",()=>{ $("sharePanel").hidden=!$("sharePanel").hidden; });
+$("closeShare").addEventListener("click",()=>{ $("sharePanel").hidden=true; });
+$("copyBtn").addEventListener("click",async()=>{ try{ await navigator.clipboard.writeText($("shareUrl").textContent); $("copyBtn").textContent="Copied"; }catch(e){ $("copyBtn").textContent="Select the link to copy"; } setTimeout(()=>$("copyBtn").textContent="Copy link",2000); });
+})();
+</script>
+<script>if("serviceWorker" in navigator && (location.protocol==="https:"||location.hostname==="localhost")) navigator.serviceWorker.register("sw.js").catch(()=>{});</script>
+</body>
+</html>
