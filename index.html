@@ -84,23 +84,16 @@ input[type=range]{width:100%;accent-color:var(--accent)}
 <body>
 <div class="wrap">
   <header>
-    <h1>Difference Inducer <span class="ver">v9</span></h1>
+    <h1>Difference Inducer <span class="ver">v14</span></h1>
     <p class="sub">A metronome that hands you a word every few bars: a tempo marking, a jazz feel, a color, an animal. Play the same time, differently. Each word fades in slowly over the last third of a bar, lands on the downbeat, then slowly fades away, leaving a stretch with nothing to read.</p>
   </header>
 
   <div class="transport">
     <button id="play" class="primary" type="button">Start</button>
     <label class="typeSel" for="cat">Type <select id="cat"></select></label>
-    <button id="shareBtn" type="button">Share</button>
     <span class="hintk">Space starts and stops</span>
   </div>
 
-  <section id="sharePanel" class="stage" hidden style="min-height:0;align-items:center;text-align:center">
-    <img src="qr-code.png" alt="QR code for the Difference Inducer" width="220" height="220" style="border-radius:12px;background:#fff;padding:8px">
-    <div style="font:600 15px var(--mono);overflow-wrap:anywhere" id="shareUrl">https://sniggihwerdna.github.io/difference-inducer/</div>
-    <div style="display:flex;gap:10px;flex-wrap:wrap;justify-content:center"><button id="copyBtn" type="button">Copy link</button><button id="closeShare" type="button">Close</button></div>
-    <p class="hint" style="text-align:center">Scan with a phone camera, or send the link. It works in any browser, no sign-in.</p>
-  </section>
   <section class="stage" aria-live="polite">
     <div class="wordBox" id="wordBox"><div class="word idle on" id="wA">Press Start</div><div class="word" id="wB"></div></div>
     <div class="stageFoot">
@@ -123,11 +116,11 @@ input[type=range]{width:100%;accent-color:var(--accent)}
         <label class="pill"><input class="pk" data-n="1" type="checkbox" checked>1 pick-up</label>
         <label class="pill"><input class="pk" data-n="2" type="checkbox">2 pick-ups</label>
         <label class="pill"><input class="pk" data-n="3" type="checkbox">3 pick-ups</label>
-        <label class="pill"><input id="big" type="checkbox">Big downbeat &amp; pick-ups</label>
+        <label class="pill"><input id="big" type="checkbox">Big downbeat</label>
       </div>
       <div class="f"><label for="rests">Total bars (1 played, the rest silent)</label>
-        <select id="rests"><option value="0" selected>1 (no silent bars)</option><option value="1">2</option><option value="2">3</option><option value="3">4</option><option value="4">5</option><option value="6">7</option><option value="8">9</option></select></div>
-      <p class="hint">Big downbeat &amp; pick-ups swaps the clicks for swells: a deep, full-range tone that rises in ahead of the downbeat, peaks on it and fades out, with shorter swells on the pick-ups stepping up the scale into it. With 2–4 total bars between downbeats, only the first bar of each group gets the downbeat click; the other bars click beat 1 as a pulse. Pick-ups (the last 1, 2 or 3 beats, in a brighter sound) lead only into those downbeats. Rest bars are silent, except for pick-ups into a played downbeat.</p>
+        <select id="rests"><option value="0" selected>1 (no rests)</option><option value="1">2</option><option value="2">3</option><option value="3">4</option><option value="4">5</option><option value="6">7</option><option value="8">9</option></select></div>
+      <p class="hint">Big downbeat swaps the downbeat click for a low, soft tone that swells in over the beat before, lands on the downbeat, then drops away over a half note. With 2–4 total bars between downbeats, only the first bar of each group gets the downbeat click; the other bars click beat 1 as a pulse. Pick-ups (the last 1, 2 or 3 beats, in a brighter sound) lead only into those downbeats. Rest bars are silent, except for pick-ups into a played downbeat.</p>
       <div class="f wide"><label for="vol">Click volume</label><input id="vol" type="range" min="0" max="1" step="0.01" value="0.8"></div>
     </fieldset>
 
@@ -141,6 +134,15 @@ input[type=range]{width:100%;accent-color:var(--accent)}
       <p class="hint">Rest bars count toward the bars per word. Words don't repeat until the whole list has gone by.</p>
     </fieldset>
   </form>
+  <footer id="sharePanel" style="background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:14px;display:flex;gap:16px;align-items:center;flex-wrap:wrap">
+    <img src="qr-code.png" alt="QR code for the Difference Inducer" width="132" height="132" style="border-radius:10px;background:#fff;padding:6px;flex:none">
+    <div style="display:flex;flex-direction:column;gap:8px;min-width:0;flex:1">
+      <b style="font-family:var(--display);font-size:16px">Share this app</b>
+      <div style="font:600 14px var(--mono);overflow-wrap:anywhere" id="shareUrl">https://sniggihwerdna.github.io/difference-inducer/</div>
+      <div><button id="copyBtn" type="button">Copy link</button></div>
+      <span class="hint">Scan with a phone camera, or send the link. Any browser, no sign-in.</span>
+    </div>
+  </footer>
 </div>
 
 <script>
@@ -261,44 +263,36 @@ function voice(at,type,f0,f1,peak,dec,sweep,dest=master){ const o=ctx.createOsci
   if(f1) o.frequency.exponentialRampToValueAtTime(f1,at+(sweep||dec*0.6));
   g.gain.setValueAtTime(0.0001,at); g.gain.exponentialRampToValueAtTime(peak,at+0.003); g.gain.exponentialRampToValueAtTime(0.0001,at+dec);
   o.connect(g); g.connect(dest); o.start(at); o.stop(at+dec+0.03); }
-// swell: a pitched tone that rises in before the beat, peaks on it, and dies away after
-function swell(at,freq,type,peak,lead,tail,dest,detune=0){
+// big downbeat: a low, soft tone. It swells in over the beat before (x³, so most of the rise comes late)
+// up to about half level, then jumps to full right on the downbeat so the arrival is on the beat.
+// After that it falls away over a half note, steep at first and flattening out to silence ((1−x)²).
+const bigLead=()=>Math.min(1.5,beatDur());
+const CURVE_IN=new Float32Array(64).map((_,i)=>Math.max(0.0001,0.5*(i/63)**3));
+const CURVE_OUT=new Float32Array(64).map((_,i)=>Math.max(0.0001,(1-i/63)**2));
+function hit(at,freq,type,peak,lead,tail,dest,detune=0){
   const o=ctx.createOscillator(), g=ctx.createGain(); o.type=type; o.frequency.value=freq; o.detune.value=detune;
-  const t0=Math.max(ctx.currentTime,at-lead);
-  g.gain.setValueAtTime(0.0001,t0); g.gain.linearRampToValueAtTime(peak,at);
-  g.gain.setTargetAtTime(0.0001,at,tail/4);
-  o.connect(g); g.connect(dest); o.start(t0); o.stop(at+tail+0.1);
+  const t0=Math.max(ctx.currentTime+0.005,at-lead);
+  if(at-t0>0.03) g.gain.setValueCurveAtTime(CURVE_IN.map(v=>v*peak),t0,at-t0-0.012); else g.gain.setValueAtTime(0.0001,t0);
+  g.gain.setValueAtTime(0.5*peak,at-0.011); g.gain.linearRampToValueAtTime(peak,at);   // the jump to full, on the beat
+  g.gain.setValueCurveAtTime(CURVE_OUT.map(v=>v*peak),at+0.001,tail);
+  o.connect(g); g.connect(dest); o.start(t0); o.stop(at+tail+0.05);
 }
-const swellLead=()=>Math.min(0.7,Math.max(0.12,beatDur()*0.75));   // how far ahead of the beat the swell starts
 function bigDown(at){
-  const bd=beatDur(), lead=swellLead(), tail=Math.min(2.2,Math.max(0.5,bd*1.6));
-  const bus=ctx.createGain(), lp=ctx.createBiquadFilter(); lp.type="lowpass"; lp.frequency.value=2400; lp.Q.value=0.4;
-  bus.gain.value=0.55; bus.connect(master); lp.connect(bus);
-  // D in octaves plus a fifth: low to high
-  swell(at,36.71,"sine",0.45,lead,tail,lp);             // D1
-  swell(at,73.42,"triangle",0.42,lead,tail,lp);         // D2
-  swell(at,146.83,"sawtooth",0.19,lead,tail*0.9,lp,-6); // D3
-  swell(at,146.83,"sawtooth",0.19,lead,tail*0.9,lp,6);
-  swell(at,220,"triangle",0.24,lead,tail*0.8,lp);       // A3
-  swell(at,293.66,"triangle",0.22,lead,tail*0.7,lp);    // D4
-  swell(at,587.33,"sine",0.12,lead,tail*0.6,lp);
-  swell(at,880,"sine",0.05,lead,tail*0.5,lp);           // A5        // D5
-  voice(at,"sine",1568,1500,0.22,0.05,0,bus);           // soft tick right on the beat, for timing
-  noiseHit(at,"highpass",6000,0.5,0.08,tail*0.5,bus);   // air
-}
-function bigPick(at,step,total){                         // shorter swells stepping up the scale into the D
-  const bd=beatDur(), lead=Math.min(0.35,Math.max(0.06,bd*0.4)), tail=Math.min(0.6,Math.max(0.15,bd*0.6));
-  const notes=[220,246.94,277.18].slice(3-total);        // A, B, C♯ (leading tone last)
-  const f=notes[Math.min(step,notes.length-1)]||277.18;
-  const bus=ctx.createGain(); bus.gain.value=0.5; bus.connect(master);
-  swell(at,f/2,"triangle",0.35,lead,tail,bus);
-  swell(at,f,"triangle",0.3,lead,tail,bus);
-  swell(at,f*2,"sine",0.1,lead,tail*0.7,bus);
-  voice(at,"triangle",2093,1700,0.16,0.04,0,bus);      // soft tick
+  const lead=bigLead(), tail=Math.min(3,2*beatDur());
+  const bus=ctx.createGain(), lp=ctx.createBiquadFilter(); lp.type="lowpass"; lp.frequency.value=1200; lp.Q.value=0.4;
+  bus.gain.value=0.34; bus.connect(master); lp.connect(bus);
+  hit(at,36.71,"sine",0.5,lead,tail,lp);              // D1
+  hit(at,55.0,"sine",0.24,lead,tail,lp);              // A1
+  hit(at,73.42,"triangle",0.34,lead,tail,lp);         // D2
+  hit(at,110.0,"triangle",0.16,lead,tail,lp);         // A2
+  hit(at,146.83,"sawtooth",0.07,lead,tail,lp,-5);     // D3, a little edge (so small speakers hear the swell)
+  hit(at,146.83,"sawtooth",0.07,lead,tail,lp,5);
+  hit(at,220.0,"triangle",0.08,lead,tail,lp);         // A3
+  hit(at,293.66,"sine",0.05,lead,tail,lp);            // D4
+  voice(at,"sine",784,760,0.1,0.05,0,bus);            // faint tick for timing
 }
 function click(at,kind,step,total){
   if($("big").checked && kind==="down") return bigDown(at);
-  if($("big").checked && kind==="pick") return bigPick(at,step||0,total||1);
   const [f,type,peak,dec]=SND[kind]; const o=ctx.createOscillator(), g=ctx.createGain(); o.type=type; o.frequency.setValueAtTime(f,at);
   if(kind==="pick") o.frequency.exponentialRampToValueAtTime(f*0.8,at+dec);
   g.gain.setValueAtTime(0.0001,at); g.gain.exponentialRampToValueAtTime(peak,at+0.002); g.gain.exponentialRampToValueAtTime(0.0001,at+dec);
@@ -353,7 +347,7 @@ function scheduleBar(){
   vis.sort((a,b)=>a.t-b.t);
   nextTime=t0+dur; bar++;
 }
-function scheduler(){ const ahead=document.hidden?1.5:($("big").checked?swellLead()+0.1:0.15); while(playing && nextTime<ctx.currentTime+ahead) scheduleBar(); timer=setTimeout(scheduler,25); }
+function scheduler(){ const ahead=document.hidden?Math.max(1.5,bigLead()+0.2):($("big").checked?bigLead()+0.1:0.15); while(playing && nextTime<ctx.currentTime+ahead) scheduleBar(); timer=setTimeout(scheduler,25); }
 
 // ---------- display ----------
 let front="wA";
@@ -411,8 +405,6 @@ $("hyper").addEventListener("input",()=>{ $("hyperV").textContent=$("hyper").val
 $("cat").addEventListener("change",catHint);
 document.addEventListener("visibilitychange",async()=>{ if(!document.hidden && playing){ if(ctx.state!=="running") ctx.resume(); try{ if("wakeLock" in navigator && !wakeLock) wakeLock=await navigator.wakeLock.request("screen"); }catch(e){} } });
 catHint(); drawDots(null);
-$("shareBtn").addEventListener("click",()=>{ $("sharePanel").hidden=!$("sharePanel").hidden; });
-$("closeShare").addEventListener("click",()=>{ $("sharePanel").hidden=true; });
 $("copyBtn").addEventListener("click",async()=>{ try{ await navigator.clipboard.writeText($("shareUrl").textContent); $("copyBtn").textContent="Copied"; }catch(e){ $("copyBtn").textContent="Select the link to copy"; } setTimeout(()=>$("copyBtn").textContent="Copy link",2000); });
 })();
 </script>
